@@ -123,23 +123,37 @@ small{opacity:.75;margin:4px 16px 20px;text-align:center}
 #nm h2{margin:0 0 6px;color:#ffd23f;font-size:26px;line-height:1.1}#nm p{margin:0 0 12px;font-size:15px}
 #nm input{width:100%;min-height:50px;padding:6px 14px;border:0;border-radius:14px;font:700 20px 'Baloo 2',sans-serif;text-align:center;margin-bottom:12px}
 #nm button{width:100%;background:#ffb703;color:#4a2a00;box-shadow:0 4px 0 #b86a00}#nm #nms{background:none;box-shadow:none;color:#fff;margin-top:6px;font-size:15px}
+#nm .er{color:#ffd0d0;font-weight:700}#nm [hidden]{display:none!important}#nm .cd{font:800 44px 'Baloo 2',sans-serif;letter-spacing:8px;color:#ffd23f;margin:0 0 8px;line-height:1.1}
 </style>
-<div id="nm" role="dialog" aria-modal="true" aria-labelledby="nmh"><form><h2 id="nmh"></h2><p id="nmp"></p><input id="nmi" maxlength="16" autocomplete="off" aria-labelledby="nmh"><button id="nmo"></button><button type="button" id="nms"></button></form></div>
+<div id="nm" role="dialog" aria-modal="true" aria-labelledby="nmh"><form><h2 id="nmh"></h2><p id="nmp"></p><p id="nmk" class="cd" hidden></p><input id="nmi" maxlength="16" autocomplete="off" aria-labelledby="nmh"><p id="nme" class="er" role="alert" hidden></p><input id="nmc" maxlength="4" inputmode="numeric" autocomplete="off" hidden><button id="nmo"></button><button type="button" id="nms"></button></form></div>
 <script>
 {
 // umumiy reyting: o'yin YaGames ko'rinishida murojaat qiladi, javobni Google Apps Script beradi (fetch orqali)
-const TX={uz:['Laqabingiz nima?',"Reytingda shu ko'rinadi. To'liq ism yozmang, boshqalarnikiga o'xshamasin.",'Tayyor','Hozir emas'],en:["What's your nickname?","It shows in the ranking. Don't use your full name, and pick a unique one.",'Done','Not now'],ru:['Какой у тебя ник?','Он будет виден в рейтинге. Не пиши полное имя и выбери уникальный.','Готово','Не сейчас']};
-const $=i=>document.getElementById(i);let name='',done=null;
-try{name=localStorage.getItem('worm_name')||''}catch(e){}
+const TX={
+uz:{h:'Laqabingiz nima?',p:"Reytingda shu ko'rinadi. To'liq ism yozmang.",ok:'Tayyor',no:'Hozir emas',band:"Bu laqab band. Boshqasini yozing. Agar u sizniki bo'lsa, 4 xonali kodingizni kiriting:",kod:"Kod noto'g'ri. Qayta urining yoki boshqa laqab yozing.",kop:"Juda ko'p urinish bo'ldi. 10 daqiqadan keyin urining yoki boshqa laqab yozing.",net:"Internet bilan aloqa bo'lmadi. Qayta urining.",ch:'4 xonali kod',th:'{n}, laqab sizniki!',tp:'Boshqa telefon yoki kompyuterda shu laqab bilan kirish uchun kod kerak. Eslab qoling, hech kimga aytmang:',tk:'Tushunarli',my:'Kodingiz: {c}'},
+en:{h:"What's your nickname?",p:"It shows in the ranking. Don't use your full name.",ok:'Done',no:'Not now',band:"This nickname is taken. Pick another. If it's yours, enter your 4-digit code:",kod:'Wrong code. Try again or pick another nickname.',kop:'Too many tries. Wait 10 minutes or pick another nickname.',net:"Couldn't connect. Try again.",ch:'4-digit code',th:'{n}, the nickname is yours!',tp:"You'll need this code to use the nickname on another device. Remember it and keep it secret:",tk:'Got it',my:'Your code: {c}'},
+ru:{h:'Какой у тебя ник?',p:'Он будет виден в рейтинге. Не пиши полное имя.',ok:'Готово',no:'Не сейчас',band:'Этот ник занят. Выбери другой. Если он твой, введи свой код из 4 цифр:',kod:'Неверный код. Попробуй ещё раз или выбери другой ник.',kop:'Слишком много попыток. Подожди 10 минут или выбери другой ник.',net:'Нет связи. Попробуй ещё раз.',ch:'Код из 4 цифр',th:'{n}, ник твой!',tp:'Код нужен, чтобы войти с этим ником на другом устройстве. Запомни и никому не говори:',tk:'Понятно',my:'Твой код: {c}'}};
+const $=i=>document.getElementById(i),X=()=>TX[window.GAME_LANG]||TX.uz;let want='',name='',tok='',code='',done=null,shown=false;
+try{want=localStorage.getItem('worm_name')||'';tok=localStorage.getItem('worm_token')||'';code=localStorage.getItem('worm_code')||''}catch(e){}
+if(tok)name=want;
+window.wormCode=()=>tok?X().my.replace('{c}',code):'';
 const API='https://script.google.com/macros/s/AKfycbxifIU1WccWDELmcTipAUj624-pXNGtk6bpF4ZwklfmZOx1-kms_DA4g5AB1t55zIvL/exec';
 const call=async(f,...a)=>{const r=await(await fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({f,a})})).json();if(r.error)throw new Error(r.error);return r.ok};
 const same=n=>!!name&&n.toLowerCase()===name.toLowerCase();
-const ask=()=>new Promise(r=>{const t=TX[window.GAME_LANG]||TX.uz;['nmh','nmp','nmo','nms'].forEach((k,i)=>$(k).textContent=t[i]);$('nm').classList.add('on');$('nmi').value=name;$('nmi').focus();done=()=>{$('nm').classList.remove('on');r()}});
-// ism kiritilguncha qilingan rekordlar ham jadvalga tushadi
-async function sendOld(){let o={};try{o=JSON.parse(localStorage.getItem('worm_top')||'{}')}catch(e){}for(const k in o){const e=(o[k]||[]).find(q=>!q.h);if(e)save(k,e.ms).catch(()=>{})}}
-$('nm').querySelector('form').onsubmit=async e=>{e.preventDefault();const v=$('nmi').value.replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,16);if(!v){$('nmi').focus();return}name=v;try{localStorage.setItem('worm_name',v)}catch(x){}$('nmo').disabled=true;await sendOld();$('nmo').disabled=false;done&&done()};
-$('nms').onclick=()=>done&&done();
-$('nmi').addEventListener('keydown',e=>e.stopPropagation());
+const err=k=>{$('nme').hidden=!k;$('nme').textContent=k?X()[k]:'';if(k==='band')$('nmc').hidden=false};
+const open=(v,k)=>{const t=X();shown=false;$('nmh').textContent=t.h;$('nmp').textContent=t.p;$('nmo').textContent=t.ok;$('nms').textContent=t.no;$('nmc').placeholder=t.ch;$('nmc').setAttribute('aria-label',t.ch);$('nmk').hidden=true;$('nmi').hidden=$('nms').hidden=false;$('nmc').hidden=true;$('nmc').value='';$('nmi').value=v||'';err(k||'');$('nm').classList.add('on');$('nmi').focus()};
+const showCode=()=>{const t=X();shown=true;err('');$('nmh').textContent=t.th.replace('{n}',name);$('nmp').textContent=t.tp;$('nmk').textContent=code;$('nmk').hidden=false;$('nmi').hidden=$('nmc').hidden=$('nms').hidden=true;$('nmo').textContent=t.tk;$('nm').classList.add('on');$('nmo').focus()};
+const close=()=>{$('nm').classList.remove('on');const d=done;done=null;d&&d()};
+const ask=(v,k)=>new Promise(r=>{done=r;open(typeof v==='string'?v:'',k)});
+function own(r){name=want=r.n;tok=r.t;code=r.c;try{localStorage.setItem('worm_name',name);localStorage.setItem('worm_token',tok);localStorage.setItem('worm_code',code)}catch(e){}
+ // laqab olinguncha qilingan rekordlar ham jadvalga tushadi
+ let o={};try{o=JSON.parse(localStorage.getItem('worm_top')||'{}')}catch(e){}const m={};for(const k in o){const e=(o[k]||[]).find(q=>!q.h);if(e)m[k]=e.ms}if(Object.keys(m).length)save(m).catch(()=>{})}
+$('nm').querySelector('form').onsubmit=async e=>{e.preventDefault();if(shown)return close();const v=$('nmi').value.trim();if(!v){$('nmi').focus();return}if($('nmo').disabled)return;$('nmo').disabled=true;let r;try{r=await call('claim',v,'',$('nmc').hidden?'':$('nmc').value.trim())}catch(x){r={e:'net'}}$('nmo').disabled=false;
+ if(r.e){if(r.e==='bosh'){$('nmi').value='';$('nmi').focus();return}err(r.e);if(r.e==='kod'){$('nmc').value='';$('nmc').focus()}return}
+ own(r);r.yangi?showCode():close()};
+$('nmi').addEventListener('input',()=>{$('nmc').hidden=true;$('nmc').value='';err('')});
+$('nms').onclick=close;
+$('nm').addEventListener('keydown',e=>e.stopPropagation());
 const row=(e,i)=>({score:e.s,rank:i+1,player:{publicName:e.n,uniqueID:e.n.toLowerCase()}});
 // jadvallar xotirada turadi: darhol ko'rsatiladi, yangisi orqa fonda olinadi
 let C=null,seq=0,last=0,busy=null;try{C=JSON.parse(localStorage.getItem('worm_board')||'null')}catch(e){}
@@ -147,14 +161,15 @@ const keep=()=>{try{localStorage.setItem('worm_board',JSON.stringify(C))}catch(e
 const redraw=()=>window.lbRedraw&&window.lbRedraw();
 function refresh(){if(busy)return busy;if(C&&Date.now()-last<4000)return Promise.resolve();const q=seq;return busy=call('getAll').then(v=>{last=Date.now();if(q!==seq&&C){last=0;return}const ch=JSON.stringify(v)!==JSON.stringify(C);C=v||{};if(ch){keep();redraw()}}).finally(()=>{busy=null})}
 const top=async k=>{if(!C)await refresh();else refresh().catch(()=>{});return(C&&C[k]||[]).map(row)};
-function put(k,ms){if(!C)C={};const l=(C[k]||[]).filter(e=>!same(e.n));l.push({n:name,s:ms});l.sort((a,b)=>a.s-b.s);C[k]=l;redraw()}
-async function save(k,ms){put(k,ms);seq++;try{let r;try{r=await call('saveScore',k,name,ms)}catch(e){await new Promise(f=>setTimeout(f,1500));r=await call('saveScore',k,name,ms)}if(Array.isArray(r)){C[k]=r;keep();redraw()}}finally{seq++}}
-window.YaGames={init:async()=>({isAvailableMethod:async()=>!!name,auth:{openAuthDialog:ask},leaderboards:{
+function put(k,ms){if(!C)C={};const old=(C[k]||[]).find(e=>same(e.n));if(old&&old.s<=ms)return;const l=(C[k]||[]).filter(e=>!same(e.n));l.push({n:name,s:ms});l.sort((a,b)=>a.s-b.s);C[k]=l}
+async function save(m){for(const k in m)put(k,m[k]);redraw();seq++;try{let r;try{r=await call('saveScores',name,tok,m)}catch(e){await new Promise(f=>setTimeout(f,1500));r=await call('saveScores',name,tok,m)}if(r&&r.e){tok=name='';try{localStorage.removeItem('worm_token')}catch(e){}last=0}else if(r){C=r;last=Date.now();keep();redraw()}}finally{seq++}}
+window.YaGames={init:async()=>({isAvailableMethod:async()=>!!tok,auth:{openAuthDialog:()=>ask(want)},leaderboards:{
  getEntries:async(k,o)=>({entries:(await top(k)).slice(0,o.quantityTop)}),
  getPlayerEntry:async k=>{const e=(await top(k)).find(q=>same(q.player.publicName));if(!e)throw{code:'LEADERBOARD_PLAYER_NOT_PRESENT'};return e},
- setScore:save}})};
+ setScore:(k,ms)=>save({[k]:ms})}})};
 refresh().catch(()=>{});
-if(!name)addEventListener('load',()=>ask());
+// saqlangan laqab: hali band qilinmagan bo'lsa egallaydi, boshqa odam olgan bo'lsa yangisini so'raydi
+if(!tok)addEventListener('load',async()=>{if(!want)return ask();let r;try{r=await call('claim',want,'','')}catch(e){return}if(r.e)return ask(want,r.e==='bosh'?'':r.e);own(r);showCode()});
 }
 </script>
 <script>
@@ -330,7 +345,7 @@ async function sendTime(i,ms){if(!YS)return;const k=lvId(i);try{if(!await YS.isA
 async function globalTop(i){const k=lvId(i),c=lbCache[k];if(c&&false)return c.v;const r=await YS.leaderboards.getEntries(k,{quantityTop:TOPN});let me=null;try{me=(await YS.leaderboards.getPlayerEntry(k)).player.uniqueID}catch(e){}const v=r.entries.slice(0,TOPN).map(e=>({ms:e.score,n:e.player.publicName||T('lbHid'),me:!!me&&e.player.uniqueID===me}));lbCache[k]={t:Date.now(),v};return v}
 function lbRows(rows){const ol=document.getElementById('lbl');ol.textContent='';for(let n=0;n<TOPN;n++){const e=rows[n],li=document.createElement('li');li.className=e?(e.me?'me':''):'e';[['rk',['🥇','🥈','🥉'][n]||String(n+1)],['nm',e?e.n:'—'],['tt',e?fmtT(e.ms/1000):'']].forEach(([c,t])=>{const s=document.createElement('span');s.className=c;s.textContent=t;li.appendChild(s)});ol.appendChild(li)}}
 async function lbDraw(){const tok=++lbTok,st=document.getElementById('lbs'),au=document.getElementById('lba'),g=!!YS&&lbTab==='g';document.getElementById('lbn').textContent=lvName(lbI);document.querySelector('.ltab').hidden=!YS;document.getElementById('lbg').classList.toggle('on',g);document.getElementById('lbm').classList.toggle('on',!g);au.hidden=true;
- if(!g){const a=(tops()[lvId(lbI)]||[]).slice(0,TOPN);st.textContent=a.length?T('lbLocal'):T('lbNone');lbRows(a.map(e=>{const d=new Date(e.d),z=n=>String(n).padStart(2,'0');return{ms:e.ms,n:z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+(e.h?' 💡 '+T('lbHint'):'')}}));return}
+ if(!g){const a=(tops()[lvId(lbI)]||[]).slice(0,TOPN);st.textContent=(a.length?T('lbLocal'):T('lbNone'))+(window.wormCode&&wormCode()?' · '+wormCode():'');lbRows(a.map(e=>{const d=new Date(e.d),z=n=>String(n).padStart(2,'0');return{ms:e.ms,n:z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+(e.h?' 💡 '+T('lbHint'):'')}}));return}
  st.textContent=T('lbLoad');lbRows([]);try{const v=await globalTop(lbI);if(tok!==lbTok)return;st.textContent=v.length?T('lbGlobal'):T('lbNone');lbRows(v)}catch(e){if(tok===lbTok)st.textContent=T('lbErr')}
  try{const ok=await YS.isAvailableMethod('leaderboards.setScore');if(tok===lbTok)au.hidden=ok}catch(e){}}
 function lbShow(i){if(adOn||lbOpen)return;lbI=i;lbOpen=true;lbWas=introOn;introOn=true;document.getElementById('lb').classList.add('on');lbDraw();document.getElementById('lbc').focus()}
